@@ -101,6 +101,6 @@ pipeline 階段：`parse_chapters` -> `parse_scenes` -> `extract_characters` -> 
 - [x] Adapter 抽象介面與 mock 實作（LLM / Image / TTS / Video，已實測產出 MP4）
 - [x] 拆章/拆場景 parser 與 pipeline orchestrator（8 階段、jobs 進度、背景執行）
 - [x] API 路由（專案 / 上傳 / pipeline / 資產，已用 TestClient 端到端驗證）
-- [ ] 前端 Web UI
-- [ ] 端到端 mock pipeline 產出 MP4
+- [x] 前端 Web UI（專案列表 / 上傳 / 進度輪詢 / 結果預覽，build 通過）
+- [ ] 端到端 mock pipeline 產出 MP4（前後端整合實跑）
 <!-- MODULE-STATUS:END -->

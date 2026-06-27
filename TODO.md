@@ -4,16 +4,16 @@
 
 ### 已完成
 - [x] 建立 monorepo 結構（apps/api、apps/web）
+- [x] 後端核心：FastAPI app、config、SQLite、SQLAlchemy models、Pydantic schemas
+- [x] Adapter 抽象介面：LLM / Image / TTS / Video（base + factory）
+- [x] Mock 實作：MockLLM、MockImage（Pillow 佔位圖）、MockTTS（靜音音訊）、FFmpeg 影片合成
+- [x] 拆章 / 拆場景 parser（規則式）
+- [x] Pipeline orchestrator + jobs 進度追蹤 + 背景任務
+- [x] API 路由：projects、novels（上傳）、pipeline、assets（檔案串流）
+- [x] 前端：專案列表、上傳、pipeline 進度輪詢、結果預覽
 
 ### 進行中 / 待辦
-- [ ] 後端核心：FastAPI app、config、SQLite、SQLAlchemy models、Pydantic schemas
-- [ ] Adapter 抽象介面：LLM / Image / TTS / Video（base + factory）
-- [ ] Mock 實作：MockLLM、MockImage（Pillow 佔位圖）、MockTTS（靜音音訊）、FFmpeg 影片合成
-- [ ] 拆章 / 拆場景 parser（規則式）
-- [ ] Pipeline orchestrator + jobs 進度追蹤 + 背景任務
-- [ ] API 路由：projects、novels（上傳）、pipeline、assets（檔案串流）
-- [ ] 前端：專案列表、上傳、pipeline 進度輪詢、結果預覽
-- [ ] 端到端測試：用範例小說跑完整 mock pipeline，產出測試 MP4
+- [ ] 端到端整合：前後端同時啟動，用範例小說跑完整 mock pipeline 產出 MP4
 
 ## 第二階段（之後）
 
