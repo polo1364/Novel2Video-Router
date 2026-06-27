@@ -1,0 +1,4 @@
+# 可選依賴：啟用 MoviePy 影片合成 adapter 時才需要。
+# 預設影片合成使用 FFmpeg subprocess，不需要這些套件。
+moviepy>=2.0
+numpy>=1.26

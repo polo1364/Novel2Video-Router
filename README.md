@@ -68,7 +68,7 @@ npm run dev
 
 <!-- MODULE-STATUS:START -->
 - [x] Monorepo 結構與根目錄檔案
-- [ ] 後端核心（FastAPI / config / SQLite / models / schemas）
+- [x] 後端核心（FastAPI / config / SQLite / models / schemas）
 - [ ] Adapter 抽象介面與 mock 實作
 - [ ] 拆章/拆場景 parser 與 pipeline orchestrator
 - [ ] API 路由（專案 / 上傳 / pipeline / 資產）
