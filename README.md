@@ -62,6 +62,24 @@ npm run dev
 
 開啟 http://localhost:3000
 
+## API 端點
+
+啟動後可於 http://localhost:8000/docs 互動測試。
+
+- `GET /api/health` - 健康檢查（含目前 adapter 設定）
+- `POST /api/projects` / `GET /api/projects` / `GET /api/projects/{id}` / `DELETE /api/projects/{id}`
+- `POST /api/projects/{id}/novel` - 上傳 TXT / Markdown（multipart）
+- `GET /api/projects/{id}/chapters`、`GET /api/chapters/{id}/scenes`、`GET /api/scenes/{id}/shots`
+- `GET /api/projects/{id}/characters`、`GET /api/projects/{id}/world`
+- `POST /api/projects/{id}/pipeline/run` - 啟動完整 pipeline（背景）
+- `POST /api/projects/{id}/pipeline/run/{stage}` - 重跑單一階段
+- `GET /api/projects/{id}/pipeline/status` - 查詢進度（前端輪詢）
+- `GET /api/projects/{id}/shots` - 結果分鏡（含圖片 / 音訊 asset id）
+- `GET /api/assets/{id}/file` - 串流圖片 / 音訊
+- `GET /api/projects/{id}/video`、`GET /api/videos/{id}/file` - 合成影片
+
+pipeline 階段：`parse_chapters` -> `parse_scenes` -> `extract_characters` -> `extract_world` -> `generate_storyboard` -> `generate_images` -> `generate_audio` -> `compose_video`
+
 ## Adapter 切換
 
 所有外部能力都走抽象 adapter，透過 `apps/api/.env` 切換（預設全 mock）：
@@ -82,7 +100,7 @@ npm run dev
 - [x] 後端核心（FastAPI / config / SQLite / models / schemas）
 - [x] Adapter 抽象介面與 mock 實作（LLM / Image / TTS / Video，已實測產出 MP4）
 - [x] 拆章/拆場景 parser 與 pipeline orchestrator（8 階段、jobs 進度、背景執行）
-- [ ] API 路由（專案 / 上傳 / pipeline / 資產）
+- [x] API 路由（專案 / 上傳 / pipeline / 資產，已用 TestClient 端到端驗證）
 - [ ] 前端 Web UI
 - [ ] 端到端 mock pipeline 產出 MP4
 <!-- MODULE-STATUS:END -->
