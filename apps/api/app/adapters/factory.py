@@ -1,0 +1,52 @@
+"""依設定回傳對應 adapter 實例。預設全部使用 mock / ffmpeg。"""
+from __future__ import annotations
+
+from ..config import settings
+from .image.base import ImageAdapter
+from .llm.base import LLMAdapter
+from .tts.base import TTSAdapter
+from .video.base import VideoAdapter
+
+
+def get_llm_adapter() -> LLMAdapter:
+    choice = settings.llm_adapter.lower()
+    if choice == "ollama":
+        from .llm.ollama import OllamaLLMAdapter
+
+        return OllamaLLMAdapter(settings.ollama_base_url, settings.ollama_model)
+    from .llm.mock import MockLLMAdapter
+
+    return MockLLMAdapter()
+
+
+def get_image_adapter() -> ImageAdapter:
+    choice = settings.image_adapter.lower()
+    if choice == "comfyui":
+        from .image.comfyui import ComfyUIAdapter
+
+        return ComfyUIAdapter(settings.comfyui_base_url)
+    from .image.mock import MockImageAdapter
+
+    return MockImageAdapter()
+
+
+def get_tts_adapter() -> TTSAdapter:
+    choice = settings.tts_adapter.lower()
+    if choice in ("gpt_sovits", "cosyvoice"):
+        from .tts.gpt_sovits import GptSoVitsAdapter
+
+        return GptSoVitsAdapter(settings.gpt_sovits_base_url)
+    from .tts.mock import MockTTSAdapter
+
+    return MockTTSAdapter(settings.ffmpeg_bin)
+
+
+def get_video_adapter() -> VideoAdapter:
+    choice = settings.video_adapter.lower()
+    if choice == "moviepy":
+        from .video.moviepy_adapter import MoviePyVideoAdapter
+
+        return MoviePyVideoAdapter()
+    from .video.ffmpeg_adapter import FFmpegVideoAdapter
+
+    return FFmpegVideoAdapter(settings.ffmpeg_bin)

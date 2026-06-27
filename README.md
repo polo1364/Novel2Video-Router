@@ -62,6 +62,17 @@ npm run dev
 
 開啟 http://localhost:3000
 
+## Adapter 切換
+
+所有外部能力都走抽象 adapter，透過 `apps/api/.env` 切換（預設全 mock）：
+
+- `LLM_ADAPTER`：`mock`（規則啟發式）/ `ollama`（stub，第二階段）
+- `IMAGE_ADAPTER`：`mock`（Pillow 佔位圖）/ `comfyui`（stub）
+- `TTS_ADAPTER`：`mock`（FFmpeg 靜音）/ `gpt_sovits` / `cosyvoice`（stub）
+- `VIDEO_ADAPTER`：`ffmpeg`（預設，subprocess）/ `moviepy`（需 requirements-optional.txt）
+
+新增真實實作時，只要在對應 `apps/api/app/adapters/<type>/` 新增類別並在 `factory.py` 註冊即可，pipeline 與 API 不需更動。
+
 ## 進度
 
 詳見 [TODO.md](TODO.md)。
@@ -69,7 +80,7 @@ npm run dev
 <!-- MODULE-STATUS:START -->
 - [x] Monorepo 結構與根目錄檔案
 - [x] 後端核心（FastAPI / config / SQLite / models / schemas）
-- [ ] Adapter 抽象介面與 mock 實作
+- [x] Adapter 抽象介面與 mock 實作（LLM / Image / TTS / Video，已實測產出 MP4）
 - [ ] 拆章/拆場景 parser 與 pipeline orchestrator
 - [ ] API 路由（專案 / 上傳 / pipeline / 資產）
 - [ ] 前端 Web UI
