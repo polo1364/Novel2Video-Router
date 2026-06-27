@@ -11,6 +11,10 @@ from .video.base import VideoAdapter
 
 
 def get_llm_adapter() -> LLMAdapter:
+    if settings.force_mock:
+        from .llm.mock import MockLLMAdapter
+
+        return MockLLMAdapter()
     cfg = get_llm_config()
     if cfg.provider == "ollama":
         from .llm.ollama import OllamaLLMAdapter
@@ -22,6 +26,10 @@ def get_llm_adapter() -> LLMAdapter:
 
 
 def get_image_adapter() -> ImageAdapter:
+    if settings.force_mock:
+        from .image.mock import MockImageAdapter
+
+        return MockImageAdapter()
     cfg = get_image_tools_config()
     if cfg.provider == "comfyui":
         from .image.comfyui import ComfyUIAdapter
@@ -34,6 +42,10 @@ def get_image_adapter() -> ImageAdapter:
 
 def get_tts_adapter() -> TTSAdapter:
     cfg = get_tts_tools_config()
+    if settings.force_mock:
+        from .tts.mock import MockTTSAdapter
+
+        return MockTTSAdapter(settings.ffmpeg_bin, cfg.mock.default_duration)
     if cfg.provider == "gpt_sovits":
         from .tts.gpt_sovits import GptSoVitsAdapter
 
@@ -42,9 +54,13 @@ def get_tts_adapter() -> TTSAdapter:
         from .tts.cosyvoice import CosyVoiceAdapter
 
         return CosyVoiceAdapter(cfg.cosyvoice)
+    if cfg.provider == "chattts":
+        from .tts.chattts import ChatTTSAdapter
+
+        return ChatTTSAdapter(cfg.chattts)
     from .tts.mock import MockTTSAdapter
 
-    return MockTTSAdapter(settings.ffmpeg_bin)
+    return MockTTSAdapter(settings.ffmpeg_bin, cfg.mock.default_duration)
 
 
 def get_video_adapter() -> VideoAdapter:
@@ -55,4 +71,4 @@ def get_video_adapter() -> VideoAdapter:
         return MoviePyVideoAdapter()
     from .video.ffmpeg_adapter import FFmpegVideoAdapter
 
-    return FFmpegVideoAdapter(settings.ffmpeg_bin)
+    return FFmpegVideoAdapter(settings.ffmpeg_bin, settings.ffprobe_bin)

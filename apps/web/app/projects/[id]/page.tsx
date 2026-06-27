@@ -65,14 +65,16 @@ export default function ProjectDetailPage() {
 
   // 當 pipeline 執行中時輪詢進度
   useEffect(() => {
+    const isProcessing = (st?: string) =>
+      st === "processing" || st === "generating";
     const running =
-      status?.project_status === "generating" ||
+      isProcessing(status?.project_status) ||
       status?.stages.some((j) => j.status === "running");
     if (running && !pollRef.current) {
       pollRef.current = setInterval(async () => {
         const s = await refreshStatus();
         const stillRunning =
-          s.project_status === "generating" ||
+          isProcessing(s.project_status) ||
           s.stages.some((j) => j.status === "running");
         if (!stillRunning && pollRef.current) {
           clearInterval(pollRef.current);
@@ -122,7 +124,7 @@ export default function ProjectDetailPage() {
     return <p className="text-slate-400">載入中…</p>;
   }
 
-  const hasNovel = project.chapter_count > 0 || project.status !== "created";
+  const hasNovel = project.has_novel || project.chapter_count > 0;
 
   return (
     <div className="space-y-6">

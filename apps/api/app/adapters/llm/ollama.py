@@ -1,12 +1,14 @@
 """Ollama LLM adapter：接本地 Ollama（Qwen / DeepSeek 等）。
 
 特性：
-- 使用 /api/generate 並開啟 format=json，強制模型輸出 JSON。
-- 解析失敗時自動重試，並送出「修復」prompt 請模型修正為合法 JSON。
-- 相容推理型模型（如 deepseek-r1）會在 jsonio 移除 <think> 區塊。
+- generate_text 使用 /api/generate；generate_json 開啟 format=json 強制輸出 JSON。
+- JSON 解析失敗時自動重試，並送出「修復」prompt 請模型修正為合法 JSON。
+- 相容推理型模型（如 deepseek-r1），jsonio 會移除 <think> 區塊。
+- 全部重試 / 修復仍失敗時，domain 方法會回退到 MockLLMAdapter（見 base）。
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import httpx
@@ -15,6 +17,9 @@ from ...llm_config import LLMConfig
 from . import prompts
 from .base import LLMAdapter
 from .jsonio import clean_text, extract_json
+from .mock import MockLLMAdapter
+
+logger = logging.getLogger("llm")
 
 
 class OllamaLLMAdapter(LLMAdapter):
@@ -24,9 +29,11 @@ class OllamaLLMAdapter(LLMAdapter):
         self.config = config
         self.base_url = config.base_url.rstrip("/")
         self.model = config.model_name
+        # JSON 全部失敗時回退到 mock，讓 pipeline 不中斷
+        self._fallback = MockLLMAdapter()
 
-    def complete(
-        self, prompt: str, system: str = "", force_json: bool = True
+    def generate_text(
+        self, prompt: str, system: str = "", force_json: bool = False
     ) -> str:
         payload: dict[str, Any] = {
             "model": self.model,
@@ -49,29 +56,47 @@ class OllamaLLMAdapter(LLMAdapter):
         resp.raise_for_status()
         return resp.json().get("response", "")
 
-    def _generate_json(self, system: str, prompt: str) -> Any:
-        """重試 + 修復：成功則回傳解析結果，全部失敗則拋出 ValueError。"""
+    def _raw_generate_json(
+        self, prompt: str, schema: Any, system: str
+    ) -> tuple[Any, list[str]]:
+        """重試 + 修復：回傳 (parsed, raw_responses)；全部失敗拋 ValueError。"""
         attempts = max(1, self.config.max_retries)
         cur_system, cur_prompt = system, prompt
+        raws: list[str] = []
         last_raw = ""
 
-        for _ in range(attempts):
-            last_raw = self.complete(cur_prompt, cur_system, force_json=True)
+        for i in range(attempts):
+            last_raw = self.generate_text(cur_prompt, cur_system, force_json=True)
+            raws.append(last_raw)
             try:
-                return extract_json(last_raw)
+                return extract_json(last_raw), raws
             except ValueError:
-                # 下一輪改用修復 prompt，把上次輸出餵回去請模型修正
+                logger.warning(
+                    "[ollama] JSON 解析失敗（第 %s/%s 次），嘗試修復",
+                    i + 1,
+                    attempts,
+                )
                 cur_system, cur_prompt = prompts.repair_messages(
                     clean_text(last_raw)
                 )
 
-        # 最後再嘗試解析一次（會在失敗時拋出 ValueError，由上層回退預設值）
-        return extract_json(last_raw)
+        # 供 base 在 except 時取得原始輸出落盤
+        self._last_raws = raws
+        # 最後再解析一次；失敗會拋 ValueError，由 base 的 domain 方法回退 mock
+        return extract_json(last_raw), raws
 
-    def health(self) -> bool:
-        """檢查 Ollama 是否可連線。"""
+    def health_check(self) -> bool:
         try:
             resp = httpx.get(f"{self.base_url}/api/tags", timeout=5)
             return resp.status_code == 200
         except httpx.HTTPError:
             return False
+
+    def list_models(self) -> list[str]:
+        """回傳 Ollama 已安裝的模型名稱（健檢 / 測試用）。"""
+        try:
+            resp = httpx.get(f"{self.base_url}/api/tags", timeout=5)
+            resp.raise_for_status()
+            return [m.get("name", "") for m in resp.json().get("models", [])]
+        except httpx.HTTPError:
+            return []

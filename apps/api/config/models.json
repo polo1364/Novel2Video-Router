@@ -1,17 +1,24 @@
 {
-  "_comment": "LLM 設定。provider=ollama 使用本地 Ollama；改成 mock 可離線測試。modelName 可填實際模型名或下方 presets 的鍵。",
-  "provider": "ollama",
-  "baseUrl": "http://localhost:11434",
-  "modelName": "qwen-fast",
-  "temperature": 0.3,
-  "timeoutSeconds": 180,
-  "maxRetries": 3,
-  "options": {
-    "num_ctx": 8192
-  },
-  "presets": {
-    "qwen": "qwen3-coder:30b",
-    "qwen-fast": "qwen3:latest",
-    "deepseek": "deepseek-r1"
+  "_comment": "LLM 設定。defaultProvider 決定使用哪個 provider；改成 mock 可離線測試。ollama.model 可填實際模型名或 presets 的鍵。",
+  "defaultProvider": "ollama",
+  "providers": {
+    "ollama": {
+      "baseUrl": "http://localhost:11434",
+      "model": "qwen-fast",
+      "temperature": 0.3,
+      "timeoutSeconds": 180,
+      "maxRetries": 3,
+      "options": {
+        "num_ctx": 8192
+      },
+      "presets": {
+        "qwen": "qwen3-coder:30b",
+        "qwen-fast": "qwen3:latest",
+        "deepseek": "deepseek-r1"
+      }
+    },
+    "mock": {
+      "enabled": true
+    }
   }
 }

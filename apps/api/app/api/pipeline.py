@@ -31,7 +31,7 @@ def run_pipeline(project_id: int, db: Session = Depends(get_db)):
 @router.post("/projects/{project_id}/pipeline/run/{stage}")
 def run_stage(project_id: int, stage: str, db: Session = Depends(get_db)):
     _get_project(db, project_id)
-    if stage not in Stage.ORDER:
+    if stage not in Stage.RUNNABLE:
         raise HTTPException(status_code=400, detail=f"未知階段：{stage}")
     orchestrator.ensure_jobs(db, project_id)
     started = runner.start_stage(project_id, stage)

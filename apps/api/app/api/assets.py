@@ -58,9 +58,24 @@ def get_asset_file(asset_id: int, db: Session = Depends(get_db)):
 def get_project_video(project_id: int, db: Session = Depends(get_db)):
     return (
         db.query(Video)
+        .filter(Video.project_id == project_id, Video.label == "final")
+        .order_by(Video.id.desc())
+        .first()
+    ) or (
+        db.query(Video)
         .filter(Video.project_id == project_id)
         .order_by(Video.id.desc())
         .first()
+    )
+
+
+@router.get("/projects/{project_id}/videos", response_model=list[VideoOut])
+def list_project_videos(project_id: int, db: Session = Depends(get_db)):
+    return (
+        db.query(Video)
+        .filter(Video.project_id == project_id)
+        .order_by(Video.id)
+        .all()
     )
 
 

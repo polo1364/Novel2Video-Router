@@ -36,6 +36,9 @@ class Stage:
     GENERATE_AUDIO = "generate_audio"
     COMPOSE_VIDEO = "compose_video"
 
+    # 不在主流程順序內、但可單獨重跑的額外階段
+    REFINE_IMAGE_PROMPTS = "refine_image_prompts"
+
     ORDER = [
         PARSE_CHAPTERS,
         PARSE_SCENES,
@@ -47,12 +50,27 @@ class Stage:
         COMPOSE_VIDEO,
     ]
 
+    # 可單獨重跑（含主流程 + 額外階段）
+    EXTRA = [REFINE_IMAGE_PROMPTS]
+    RUNNABLE = ORDER + EXTRA
+
 
 class Status:
+    """單一 pipeline 階段（Job）的狀態。"""
+
     PENDING = "pending"
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+
+
+class ProjectStatus:
+    """整個專案 / pipeline 的生命週期狀態。"""
+
+    PENDING = "pending"  # 已建立 / 已上傳，尚未或等待執行
+    PROCESSING = "processing"  # pipeline 執行中
+    COMPLETED = "completed"  # 全部完成
+    FAILED = "failed"  # 發生致命錯誤
 
 
 class Project(TimestampMixin, Base):
@@ -61,7 +79,7 @@ class Project(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(255))
     description: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(32), default="created")
+    status: Mapped[str] = mapped_column(String(32), default="pending")
 
     novels: Mapped[list["Novel"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
@@ -218,6 +236,7 @@ class Video(TimestampMixin, Base):
     project_id: Mapped[int] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE")
     )
+    label: Mapped[str] = mapped_column(String(64), default="final")
     path: Mapped[str] = mapped_column(String(1024), default="")
     status: Mapped[str] = mapped_column(String(32), default="pending")
     duration: Mapped[float] = mapped_column(Float, default=0.0)

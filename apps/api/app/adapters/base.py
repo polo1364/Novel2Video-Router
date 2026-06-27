@@ -27,11 +27,38 @@ class ShotDraft:
 
 
 @dataclass
+class ImageRequest:
+    """單一鏡頭的生圖請求。"""
+
+    positive_prompt: str
+    out_path: Path
+    negative_prompt: str = ""
+    seed: int = 0
+    width: int = 1280
+    height: int = 720
+    project_id: int | None = None
+    chapter_id: int | None = None
+    shot_id: int | None = None
+
+
+@dataclass
 class ImageResult:
     path: Path
     width: int
     height: int
     meta: dict = field(default_factory=dict)
+
+
+@dataclass
+class TTSRequest:
+    """單一鏡頭的配音請求。"""
+
+    text: str
+    out_path: Path
+    voice_id: str = "narrator"
+    project_id: int | None = None
+    chapter_id: int | None = None
+    shot_id: int | None = None
 
 
 @dataclass

@@ -1,16 +1,20 @@
 """ComfyUI 生圖 adapter。
 
-流程：
-1. 組出 text-to-image workflow（預設內建，或讀取 workflowPath 範本）。
-2. POST {base}/prompt 送出 workflow，取得 prompt_id。
-3. 輪詢 {base}/history/{prompt_id} 直到完成（查詢生成狀態）。
-4. 從 history 取得 SaveImage 輸出，GET {base}/view 下載圖片並存到 out_path。
+流程（generate_image）：
+1. 讀取 workflow JSON 範本（config.workflow_path；未設定則用內建預設 workflow）。
+2. 注入 positivePrompt / negativePrompt / seed / width / height（及 steps/cfg/sampler 等）。
+3. POST {base}/prompt 送出 workflow，取得 prompt_id。
+4. 輪詢 {base}/history/{prompt_id} 直到完成。
+5. GET {base}/view 下載圖片，存到 req.out_path。
 
-若 ComfyUI 不可用（連線失敗、模型缺失、逾時等），自動回退到 Pillow placeholder。
+錯誤處理：
+- ComfyUI 未啟動 / workflow 不存在 / 生圖失敗 → 回退 Pillow placeholder，
+  並在 ImageResult.meta 標記 fallback 與 reason（由 generate_batch 寫入 image log）。
 """
 from __future__ import annotations
 
 import json
+import random
 import time
 import uuid
 from pathlib import Path
@@ -18,9 +22,13 @@ from pathlib import Path
 import httpx
 
 from ...tools_config import ComfyUIConfig
-from ..base import ImageResult
+from ..base import ImageRequest, ImageResult
 from .base import ImageAdapter
 from .mock import MockImageAdapter
+
+
+class WorkflowNotFoundError(FileNotFoundError):
+    pass
 
 
 class ComfyUIAdapter(ImageAdapter):
@@ -31,21 +39,25 @@ class ComfyUIAdapter(ImageAdapter):
         self.base_url = config.base_url.rstrip("/")
         self._fallback_impl = MockImageAdapter()
 
-    def generate(
-        self, prompt: str, out_path: Path, width: int, height: int
-    ) -> ImageResult:
-        out_path.parent.mkdir(parents=True, exist_ok=True)
+    def health_check(self) -> bool:
         try:
-            return self._generate_via_comfyui(prompt, out_path, width, height)
+            resp = httpx.get(f"{self.base_url}/system_stats", timeout=5)
+            return resp.status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    def generate_image(self, req: ImageRequest) -> ImageResult:
+        req.out_path.parent.mkdir(parents=True, exist_ok=True)
+        seed = req.seed or random.randint(1, 2**31 - 1)
+        try:
+            return self._generate_via_comfyui(req, seed)
         except Exception as exc:  # noqa: BLE001 - 任何失敗都回退 placeholder
-            return self._fallback(prompt, out_path, width, height, reason=str(exc))
+            return self._fallback(req, reason=str(exc))
 
     # === ComfyUI 實作 ===
-    def _generate_via_comfyui(
-        self, prompt: str, out_path: Path, width: int, height: int
-    ) -> ImageResult:
+    def _generate_via_comfyui(self, req: ImageRequest, seed: int) -> ImageResult:
         client_id = uuid.uuid4().hex
-        workflow = self._build_workflow(prompt, width, height)
+        workflow = self._build_workflow(req, seed)
 
         with httpx.Client(base_url=self.base_url, timeout=30) as client:
             prompt_id = self._submit(client, workflow, client_id)
@@ -53,12 +65,19 @@ class ComfyUIAdapter(ImageAdapter):
             image_info = self._first_image(outputs)
             data = self._download(client, image_info)
 
-        out_path.write_bytes(data)
+        req.out_path.write_bytes(data)
         return ImageResult(
-            path=out_path,
-            width=width,
-            height=height,
-            meta={"adapter": self.name, "prompt": prompt, "model": self.config.checkpoint},
+            path=req.out_path,
+            width=req.width,
+            height=req.height,
+            meta={
+                "adapter": self.name,
+                "fallback": False,
+                "prompt": req.positive_prompt,
+                "negative_prompt": req.negative_prompt,
+                "seed": seed,
+                "model": self.config.checkpoint,
+            },
         )
 
     def _submit(self, client: httpx.Client, workflow: dict, client_id: str) -> str:
@@ -72,17 +91,15 @@ class ComfyUIAdapter(ImageAdapter):
         return prompt_id
 
     def _wait_for_outputs(self, client: httpx.Client, prompt_id: str) -> dict:
-        """輪詢 /history/{prompt_id} 查詢生成狀態，直到有輸出或逾時。"""
         deadline = time.time() + self.config.timeout
         while time.time() < deadline:
             resp = client.get(f"/history/{prompt_id}")
             if resp.status_code == 200:
-                history = resp.json()
-                entry = history.get(prompt_id)
+                entry = resp.json().get(prompt_id)
                 if entry:
                     status = entry.get("status", {})
                     if status.get("status_str") == "error":
-                        raise RuntimeError("ComfyUI 任務執行失敗")
+                        raise RuntimeError("ComfyUI 任務執行失敗（status=error）")
                     outputs = entry.get("outputs")
                     if outputs:
                         return outputs
@@ -107,13 +124,40 @@ class ComfyUIAdapter(ImageAdapter):
         resp.raise_for_status()
         return resp.content
 
-    def _build_workflow(self, prompt: str, width: int, height: int) -> dict:
+    # === workflow 組裝 ===
+    def _build_workflow(self, req: ImageRequest, seed: int) -> dict:
         if self.config.workflow_path:
-            return self._load_workflow_template(prompt, width, height)
-        return self._default_workflow(prompt, width, height)
+            return self._load_workflow_template(req, seed)
+        return self._default_workflow(req, seed)
 
-    def _default_workflow(self, prompt: str, width: int, height: int) -> dict:
-        seed = uuid.uuid4().int % (2**32)
+    def _load_workflow_template(self, req: ImageRequest, seed: int) -> dict:
+        path = Path(self.config.workflow_path)
+        if not path.is_absolute():
+            from ...config import BASE_DIR
+
+            path = BASE_DIR / path
+        if not path.exists():
+            raise WorkflowNotFoundError(f"找不到 workflow 範本：{path}")
+
+        # 範本為合法 JSON（佔位符以字串 sentinel 表示），解析後再依型別注入。
+        workflow = json.loads(path.read_text(encoding="utf-8"))
+        str_map = {
+            "%positive%": req.positive_prompt,
+            "%negative%": req.negative_prompt,
+            "%sampler%": self.config.sampler_name,
+            "%scheduler%": self.config.scheduler,
+            "%checkpoint%": self.config.checkpoint,
+        }
+        num_map = {
+            "%seed%": seed,
+            "%steps%": self.config.steps,
+            "%cfg%": self.config.cfg,
+            "%width%": req.width,
+            "%height%": req.height,
+        }
+        return _inject(workflow, str_map, num_map)
+
+    def _default_workflow(self, req: ImageRequest, seed: int) -> dict:
         return {
             "3": {
                 "class_type": "KSampler",
@@ -136,15 +180,19 @@ class ComfyUIAdapter(ImageAdapter):
             },
             "5": {
                 "class_type": "EmptyLatentImage",
-                "inputs": {"width": width, "height": height, "batch_size": 1},
+                "inputs": {
+                    "width": req.width,
+                    "height": req.height,
+                    "batch_size": 1,
+                },
             },
             "6": {
                 "class_type": "CLIPTextEncode",
-                "inputs": {"text": prompt, "clip": ["4", 1]},
+                "inputs": {"text": req.positive_prompt, "clip": ["4", 1]},
             },
             "7": {
                 "class_type": "CLIPTextEncode",
-                "inputs": {"text": self.config.negative_prompt, "clip": ["4", 1]},
+                "inputs": {"text": req.negative_prompt, "clip": ["4", 1]},
             },
             "8": {
                 "class_type": "VAEDecode",
@@ -156,44 +204,31 @@ class ComfyUIAdapter(ImageAdapter):
             },
         }
 
-    def _load_workflow_template(
-        self, prompt: str, width: int, height: int
-    ) -> dict:
-        """讀取自訂 workflow 範本並替換佔位符。"""
-        path = Path(self.config.workflow_path)
-        if not path.is_absolute():
-            from ...config import BASE_DIR
-
-            path = BASE_DIR / path
-        raw = path.read_text(encoding="utf-8")
-        raw = (
-            raw.replace("%positive%", _escape(prompt))
-            .replace("%negative%", _escape(self.config.negative_prompt))
-            .replace("%width%", str(width))
-            .replace("%height%", str(height))
-            .replace("%seed%", str(uuid.uuid4().int % (2**32)))
-            .replace("%checkpoint%", _escape(self.config.checkpoint))
-        )
-        return json.loads(raw)
-
     # === 回退 ===
-    def _fallback(
-        self, prompt: str, out_path: Path, width: int, height: int, reason: str
-    ) -> ImageResult:
-        result = self._fallback_impl.generate(prompt, out_path, width, height)
+    def _fallback(self, req: ImageRequest, reason: str) -> ImageResult:
+        result = self._fallback_impl.generate_image(req)
         result.meta.update(
             {"adapter": self.name, "fallback": True, "reason": reason[:200]}
         )
         return result
 
-    def health(self) -> bool:
-        try:
-            resp = httpx.get(f"{self.base_url}/system_stats", timeout=5)
-            return resp.status_code == 200
-        except httpx.HTTPError:
-            return False
 
+def _inject(node, str_map: dict, num_map: dict):
+    """遞迴替換 workflow 中的字串 sentinel：
 
-def _escape(text: str) -> str:
-    """供字串替換進 JSON 字串值時跳脫雙引號與反斜線。"""
-    return json.dumps(text)[1:-1]
+    - 整個值等於數值 sentinel（如 "%seed%"）→ 換成對應數字（保持型別）。
+    - 字串中含字串 sentinel（如 "%positive%, masterpiece"）→ 做字串替換。
+    """
+    if isinstance(node, dict):
+        return {k: _inject(v, str_map, num_map) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_inject(v, str_map, num_map) for v in node]
+    if isinstance(node, str):
+        if node in num_map:
+            return num_map[node]
+        out = node
+        for token, value in str_map.items():
+            if token in out:
+                out = out.replace(token, value)
+        return out
+    return node

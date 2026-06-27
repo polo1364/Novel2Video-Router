@@ -18,5 +18,12 @@ class VideoAdapter(abc.ABC):
         height: int,
         fps: int,
     ) -> VideoResult:
-        """將多個鏡頭（圖片 + 音訊）合成為一支 MP4。"""
+        """將多個鏡頭（圖片 + 旁白 + 字幕 + Ken Burns）合成為一支 MP4。"""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def concat_videos(
+        self, video_paths: list[Path], out_path: Path
+    ) -> VideoResult:
+        """將多支影片（如各章）合併為一支 MP4。"""
         raise NotImplementedError

@@ -6,6 +6,7 @@ from ..database import get_db
 from ..models import (
     Chapter,
     Character,
+    Novel,
     Project,
     Scene,
     Shot,
@@ -71,7 +72,15 @@ def get_project(project_id: int, db: Session = Depends(get_db)):
         )
     )
     has_video = (
-        db.scalar(select(Video.id).where(Video.project_id == project_id))
+        db.scalar(
+            select(Video.id).where(
+                Video.project_id == project_id, Video.status == "done"
+            )
+        )
+        is not None
+    )
+    has_novel = (
+        db.scalar(select(Novel.id).where(Novel.project_id == project_id))
         is not None
     )
 
@@ -86,6 +95,7 @@ def get_project(project_id: int, db: Session = Depends(get_db)):
         scene_count=scene_count or 0,
         shot_count=shot_count or 0,
         character_count=character_count or 0,
+        has_novel=has_novel,
         has_video=has_video,
     )
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import BASE_DIR, settings
@@ -39,7 +39,27 @@ def get_db():
 
 
 def init_db() -> None:
-    """建立所有資料表（MVP 不用 migration）。"""
+    """建立所有資料表，並做輕量欄位補丁（MVP 不用完整 migration）。"""
     from . import models  # noqa: F401 確保 models 被載入註冊
 
     Base.metadata.create_all(bind=engine)
+    _ensure_columns()
+
+
+def _ensure_columns() -> None:
+    """為既有資料庫補上後來新增的欄位，避免使用者需刪庫重建。"""
+    patches = {
+        "videos": [("label", "VARCHAR(64) DEFAULT 'final'")],
+    }
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table, columns in patches.items():
+            if table not in existing_tables:
+                continue
+            have = {c["name"] for c in inspector.get_columns(table)}
+            for name, ddl in columns:
+                if name not in have:
+                    conn.execute(
+                        text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+                    )

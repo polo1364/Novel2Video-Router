@@ -12,6 +12,7 @@ export interface ProjectStats extends Project {
   scene_count: number;
   shot_count: number;
   character_count: number;
+  has_novel: boolean;
   has_video: boolean;
 }
 

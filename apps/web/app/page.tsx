@@ -7,11 +7,15 @@ import { api } from "@/lib/api";
 import type { Project } from "@/lib/types";
 
 const STATUS_LABELS: Record<string, string> = {
-  created: "已建立",
-  uploaded: "已上傳",
-  generating: "生成中",
-  done: "完成",
+  pending: "待處理",
+  processing: "處理中",
+  completed: "完成",
   failed: "失敗",
+  // 舊資料相容
+  created: "待處理",
+  uploaded: "待處理",
+  generating: "處理中",
+  done: "完成",
 };
 
 export default function HomePage() {

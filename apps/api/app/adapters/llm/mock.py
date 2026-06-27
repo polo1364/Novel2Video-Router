@@ -31,8 +31,18 @@ _SENT_SPLIT_RE = re.compile(r"[。！？\n]")
 class MockLLMAdapter(LLMAdapter):
     name = "mock"
 
-    def complete(self, prompt: str, system: str = "") -> str:
+    def generate_text(self, prompt: str, system: str = "") -> str:
         return f"[mock-llm] {prompt[:80]}"
+
+    def generate_json(self, prompt, schema=None, system: str = "", task: str = "generate"):
+        # mock 以規則覆寫 domain 方法，generate_json 僅回傳空物件
+        return {}
+
+    def health_check(self) -> bool:
+        return True
+
+    def generate_image_prompt(self, description: str) -> str:
+        return f"cinematic, illustration, detailed, scene: {description[:60]}"
 
     def extract_characters(self, text: str) -> list[CharacterDraft]:
         counts = Counter(m.group(1) for m in _NAME_RE.finditer(text))

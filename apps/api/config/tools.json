@@ -1,32 +1,87 @@
 {
-  "_comment": "外部工具設定。image.provider=comfyui 使用本地 ComfyUI 生圖；若服務不可用會自動回退到 placeholder 圖。改成 mock 則直接用 placeholder。",
+  "_comment": "外部工具設定。image.defaultProvider=comfyui 使用本地 ComfyUI 生圖；服務不可用時自動回退 placeholder。改成 mock 則直接用 placeholder。",
+  "ffmpeg": {
+    "_comment": "留空則使用 PATH 中的 ffmpeg / ffprobe；可填絕對路徑（如 C:/ffmpeg/bin/ffmpeg.exe）。",
+    "path": "",
+    "ffprobePath": ""
+  },
   "image": {
-    "provider": "comfyui",
-    "comfyui": {
-      "baseUrl": "http://localhost:8188",
-      "checkpoint": "v1-5-pruned-emaonly.safetensors",
-      "steps": 20,
-      "cfg": 7.0,
-      "samplerName": "euler",
-      "scheduler": "normal",
-      "negativePrompt": "lowres, bad anatomy, bad hands, watermark, text, blurry",
-      "timeoutSeconds": 300,
-      "pollIntervalSeconds": 1.0,
-      "workflowPath": null
+    "defaultProvider": "comfyui",
+    "providers": {
+      "comfyui": {
+        "baseUrl": "http://127.0.0.1:8188",
+        "installPath": "C:/Users/User/Desktop/Novel2Video Tools/ComfyUI-master",
+        "workflowPath": "config/comfyui/workflows/text2image_api.json",
+        "checkpoint": "v1-5-pruned-emaonly.safetensors",
+        "width": 1280,
+        "height": 720,
+        "steps": 25,
+        "cfg": 7,
+        "sampler": "euler",
+        "scheduler": "normal",
+        "negativePrompt": "lowres, bad anatomy, bad hands, watermark, text, blurry",
+        "timeoutSeconds": 300,
+        "pollIntervalSeconds": 1.0
+      },
+      "mock": {
+        "enabled": true
+      }
     }
   },
   "tts": {
-    "provider": "mock",
-    "voiceId": "default",
-    "gptSovits": {
-      "baseUrl": "http://localhost:9880",
-      "referenceAudio": "",
-      "promptText": "",
-      "language": "zh"
-    },
-    "cosyvoice": {
-      "baseUrl": "http://localhost:50000",
-      "language": "zh"
+    "defaultProvider": "cosyvoice",
+    "providers": {
+      "mock": {
+        "enabled": true,
+        "defaultDurationSeconds": 5
+      },
+      "cosyvoice": {
+        "enabled": true,
+        "baseUrl": "http://127.0.0.1:50000",
+        "installPath": "C:/Users/User/Desktop/Novel2Video Tools/CosyVoice-main",
+        "defaultVoiceId": "narrator",
+        "language": "zh",
+        "speed": 1.0,
+        "sampleRate": 22050,
+        "fallbackProvider": "mock"
+      },
+      "gpt_sovits": {
+        "enabled": false,
+        "baseUrl": "http://127.0.0.1:9880",
+        "installPath": "C:/Users/User/Desktop/Novel2Video Tools/GPT-SoVITS-main",
+        "defaultVoiceId": "narrator",
+        "referenceAudio": "",
+        "promptText": "",
+        "language": "zh",
+        "fallbackProvider": "mock"
+      },
+      "chattts": {
+        "enabled": false,
+        "baseUrl": "http://127.0.0.1:9966",
+        "installPath": "C:/Users/User/Desktop/Novel2Video Tools/ChatTTS-main",
+        "defaultVoiceId": "narrator",
+        "language": "zh",
+        "fallbackProvider": "mock"
+      }
     }
+  },
+  "audio": {
+    "_comment": "音訊品質處理：loudness 正規化 + 尾端靜音 padding。失敗會保留原始 wav。",
+    "enabled": true,
+    "loudnessNormalization": true,
+    "targetLUFS": -16,
+    "silencePaddingSeconds": 0.3
+  },
+  "subtitle": {
+    "maxCharsPerLine": 22,
+    "maxLines": 2
+  },
+  "bgm": {
+    "_comment": "背景音樂預留，第一版不啟用。provider: mock | local。",
+    "enabled": false,
+    "provider": "mock",
+    "volume": 0.2,
+    "ducking": false,
+    "libraryPath": ""
   }
 }

@@ -18,11 +18,17 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/novel2video.sqlite3"
     storage_dir: str = "./storage"
     data_dir: str = "./data"
+    log_dir: str = "./data/logs"
+
+    # 測試 / 離線模式：強制 LLM / Image / TTS 一律走 mock（影片仍用真實 composer）
+    force_mock: bool = False
 
     # LLM 模型設定檔（驅動 provider / baseUrl / modelName 等）
     models_config: str = "./config/models.json"
     # 外部工具設定檔（ComfyUI / TTS 等）
     tools_config: str = "./config/tools.json"
+    # LLM prompt 模板目錄（markdown）
+    prompts_dir: str = "./config/prompts"
 
     # Adapter 選擇
     llm_adapter: str = "mock"
@@ -41,6 +47,7 @@ class Settings(BaseSettings):
     video_height: int = 720
     video_fps: int = 24
     ffmpeg_bin: str = "ffmpeg"
+    ffprobe_bin: str = "ffprobe"
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -55,6 +62,10 @@ class Settings(BaseSettings):
         return self._resolve(self.tools_config)
 
     @property
+    def prompts_path(self) -> Path:
+        return self._resolve(self.prompts_dir)
+
+    @property
     def storage_path(self) -> Path:
         return self._resolve(self.storage_dir)
 
@@ -62,16 +73,84 @@ class Settings(BaseSettings):
     def data_path(self) -> Path:
         return self._resolve(self.data_dir)
 
+    @property
+    def log_path(self) -> Path:
+        return self._resolve(self.log_dir)
+
+    def project_log(self, project_id: int) -> Path:
+        """每個專案的記錄檔：data/logs/{projectId}.log"""
+        return self.log_path / f"{project_id}.log"
+
+    def llm_log_dir(self, project_id: int) -> Path:
+        """LLM 呼叫記錄目錄：data/logs/{projectId}/llm/"""
+        return self.log_path / str(project_id) / "llm"
+
+    def analysis_dir(self, project_id: int) -> Path:
+        """LLM 產出落盤目錄：data/projects/{projectId}/analysis/"""
+        return self.data_path / "projects" / str(project_id) / "analysis"
+
     def project_storage(self, project_id: int) -> Path:
         return self.storage_path / f"project_{project_id}"
 
-    def image_output(self, project_id: int, shot_id: int) -> Path:
-        """生圖輸出路徑：data/images/{projectId}/{shotId}.png"""
-        return self.data_path / "images" / str(project_id) / f"{shot_id}.png"
+    def image_output(
+        self, project_id: int, chapter_id: int, shot_id: int
+    ) -> Path:
+        """生圖輸出路徑：data/images/{projectId}/{chapterId}/{shotId}.png"""
+        return (
+            self.data_path
+            / "images"
+            / str(project_id)
+            / str(chapter_id)
+            / f"{shot_id}.png"
+        )
 
-    def voice_output(self, project_id: int, shot_id: int) -> Path:
-        """配音輸出路徑：data/voices/{projectId}/{shotId}.wav"""
-        return self.data_path / "voices" / str(project_id) / f"{shot_id}.wav"
+    def image_log(self, project_id: int) -> Path:
+        """生圖記錄檔：data/logs/{projectId}/image_generation.log"""
+        return self.log_path / str(project_id) / "image_generation.log"
+
+    def voice_output(
+        self, project_id: int, chapter_id: int, shot_id: int
+    ) -> Path:
+        """配音輸出路徑：data/voices/{projectId}/{chapterId}/{shotId}.wav"""
+        return (
+            self.data_path
+            / "voices"
+            / str(project_id)
+            / str(chapter_id)
+            / f"{shot_id}.wav"
+        )
+
+    def tts_log(self, project_id: int) -> Path:
+        """配音記錄檔：data/logs/{projectId}/tts_generation.log"""
+        return self.log_path / str(project_id) / "tts_generation.log"
+
+    def audio_quality_log(self, project_id: int) -> Path:
+        """音訊品質記錄檔：data/logs/{projectId}/audio_quality.log"""
+        return self.log_path / str(project_id) / "audio_quality.log"
+
+    def assets_dir(self, project_id: int) -> Path:
+        """專案 assets 目錄：data/projects/{projectId}/assets/"""
+        return self.data_path / "projects" / str(project_id) / "assets"
+
+    def audio_manifest(self, project_id: int) -> Path:
+        """音訊清單：data/projects/{projectId}/assets/audio_manifest.json"""
+        return self.assets_dir(project_id) / "audio_manifest.json"
+
+    def subtitle_output(self, project_id: int, chapter_no: int) -> Path:
+        """字幕輸出：data/subtitles/{projectId}/{chapterId}.srt"""
+        return (
+            self.data_path / "subtitles" / str(project_id) / f"{chapter_no}.srt"
+        )
+
+    def video_dir(self, project_id: int) -> Path:
+        """影片輸出目錄：data/videos/{projectId}/"""
+        return self.data_path / "videos" / str(project_id)
+
+    def chapter_video_output(self, project_id: int, chapter_no: int) -> Path:
+        return self.video_dir(project_id) / f"chapter_{chapter_no:03d}.mp4"
+
+    def final_video_output(self, project_id: int) -> Path:
+        return self.video_dir(project_id) / "full.mp4"
 
     @staticmethod
     def _resolve(value: str) -> Path:

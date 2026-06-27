@@ -57,7 +57,8 @@ async def upload_novel(
         char_count=len(text),
     )
     db.add(novel)
-    project.status = "uploaded"
+    # 上傳後回到 pending（等待執行 pipeline）；若先前失敗也重置
+    project.status = "pending"
     db.commit()
     db.refresh(novel)
     return novel

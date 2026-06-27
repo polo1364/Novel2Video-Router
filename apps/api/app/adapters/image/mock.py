@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from ..base import ImageResult
+from ..base import ImageRequest, ImageResult
 from .base import ImageAdapter
 
 # Windows 常見中文字型，依序嘗試
@@ -37,7 +37,15 @@ def _color_from(text: str) -> tuple[int, int, int]:
 class MockImageAdapter(ImageAdapter):
     name = "mock"
 
-    def generate(
+    def health_check(self) -> bool:
+        return True
+
+    def generate_image(self, req: ImageRequest) -> ImageResult:
+        return self._draw(
+            req.positive_prompt, req.out_path, req.width, req.height
+        )
+
+    def _draw(
         self, prompt: str, out_path: Path, width: int, height: int
     ) -> ImageResult:
         out_path.parent.mkdir(parents=True, exist_ok=True)

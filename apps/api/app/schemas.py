@@ -27,6 +27,7 @@ class ProjectStats(ProjectOut):
     scene_count: int = 0
     shot_count: int = 0
     character_count: int = 0
+    has_novel: bool = False
     has_video: bool = False
 
 
@@ -99,6 +100,7 @@ class AssetOut(ORMModel):
 class VideoOut(ORMModel):
     id: int
     project_id: int
+    label: str = "final"
     status: str
     duration: float
     resolution: str

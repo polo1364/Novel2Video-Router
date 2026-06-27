@@ -11,14 +11,20 @@ from .base import TTSAdapter
 class MockTTSAdapter(TTSAdapter):
     name = "mock"
 
-    def __init__(self, ffmpeg_bin: str = "ffmpeg"):
+    def __init__(self, ffmpeg_bin: str = "ffmpeg", default_duration: float = 5.0):
         self.ffmpeg_bin = ffmpeg_bin
+        self.default_duration = default_duration
+
+    def health_check(self) -> bool:
+        return True
 
     def synthesize(
         self, text: str, voice_id: str, out_path: Path
     ) -> AudioResult:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        duration = self.estimate_duration(text)
+        text = (text or "").strip()
+        # 有文字依字數估時長；無文字用設定的預設秒數
+        duration = self.estimate_duration(text) if text else self.default_duration
 
         cmd = [
             self.ffmpeg_bin,
@@ -44,7 +50,15 @@ class MockTTSAdapter(TTSAdapter):
             duration=duration,
             meta={
                 "adapter": self.name,
+                "provider": self.name,
+                "fallbackProvider": None,
+                "isFallback": False,
+                "fallback": False,
+                "status": "ok",
                 "voice_id": voice_id,
-                "text_len": len(text or ""),
+                "textLength": len(text),
+                "splitCount": 1 if text else 0,
+                "sampleRate": 44100,
+                "error": None,
             },
         )
