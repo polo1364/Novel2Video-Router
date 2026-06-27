@@ -1,15 +1,18 @@
 """LLM adapter 抽象介面。
 
-子類別最少只需實作 `complete()`；本基底類別會用 `complete()` 加上
-prompt 工程提供角色 / 世界觀 / 分鏡的預設實作（解析 JSON）。
-mock 子類別會直接以規則覆寫這些 domain 方法。
+子類別最少只需實作 `complete()`；本基底類別會用 prompt templates 加上
+JSON 解析提供角色 / 世界觀 / 分鏡的預設實作。
+- mock 子類別以規則覆寫這些 domain 方法。
+- ollama 子類別覆寫 `_generate_json` 加入 format=json、重試與修復。
 """
 from __future__ import annotations
 
 import abc
-import json
+from typing import Any
 
 from ..base import CharacterDraft, ShotDraft, WorldDraft
+from . import prompts
+from .jsonio import extract_json
 
 
 class LLMAdapter(abc.ABC):
@@ -20,17 +23,21 @@ class LLMAdapter(abc.ABC):
         """回傳純文字補全結果。"""
         raise NotImplementedError
 
-    # === Domain 方法（預設以 complete() + JSON 解析實作）===
+    # === JSON 產生（子類別可覆寫以加入重試 / 修復）===
+    def _generate_json(self, system: str, prompt: str) -> Any:
+        """呼叫 complete() 並解析 JSON；失敗時拋出 ValueError。"""
+        return extract_json(self.complete(prompt, system))
+
+    def _safe_generate(self, system: str, prompt: str, default: Any) -> Any:
+        try:
+            return self._generate_json(system, prompt)
+        except Exception:  # noqa: BLE001 - 解析或連線失敗都回退預設值
+            return default
+
+    # === Domain 方法 ===
     def extract_characters(self, text: str) -> list[CharacterDraft]:
-        raw = self.complete(
-            prompt=(
-                "從以下小說內容抽取主要角色，輸出 JSON 陣列，每個元素含 "
-                '"name"、"aliases"(陣列)、"description"、"appearance"。'
-                f"\n\n內容：\n{text}"
-            ),
-            system="你是小說分析助手，只輸出 JSON。",
-        )
-        data = _safe_json(raw, default=[])
+        system, prompt = prompts.characters_messages(text)
+        data = self._safe_generate(system, prompt, default=[])
         return [
             CharacterDraft(
                 name=d.get("name", ""),
@@ -38,58 +45,59 @@ class LLMAdapter(abc.ABC):
                 description=d.get("description", ""),
                 appearance=d.get("appearance", ""),
             )
-            for d in data
-            if d.get("name")
+            for d in _as_list(data)
+            if isinstance(d, dict) and d.get("name")
         ]
 
     def extract_world(self, text: str) -> list[WorldDraft]:
-        raw = self.complete(
-            prompt=(
-                "從以下小說內容抽取世界觀設定（地點、組織、名詞等），輸出 JSON 陣列，"
-                '每個元素含 "category"、"name"、"description"。'
-                f"\n\n內容：\n{text}"
-            ),
-            system="你是小說世界觀分析助手，只輸出 JSON。",
-        )
-        data = _safe_json(raw, default=[])
+        system, prompt = prompts.world_messages(text)
+        data = self._safe_generate(system, prompt, default=[])
         return [
             WorldDraft(
                 category=d.get("category", "setting"),
                 name=d.get("name", ""),
                 description=d.get("description", ""),
             )
-            for d in data
-            if d.get("name")
+            for d in _as_list(data)
+            if isinstance(d, dict) and d.get("name")
         ]
 
     def generate_storyboard(self, scene_text: str) -> list[ShotDraft]:
-        raw = self.complete(
-            prompt=(
-                "為以下場景生成分鏡，輸出 JSON 陣列，每個元素含 "
-                '"shot_description"(中文鏡頭描述)、"image_prompt"(英文生圖提示詞)、'
-                '"narration_text"(中文旁白)、"duration"(秒,數字)。'
-                f"\n\n場景：\n{scene_text}"
-            ),
-            system="你是分鏡師，只輸出 JSON。",
-        )
-        data = _safe_json(raw, default=[])
-        return [
+        system, prompt = prompts.storyboard_messages(scene_text)
+        data = self._safe_generate(system, prompt, default=[])
+        shots = [
             ShotDraft(
                 shot_description=d.get("shot_description", ""),
                 image_prompt=d.get("image_prompt", ""),
                 narration_text=d.get("narration_text", ""),
-                duration=float(d.get("duration", 4.0) or 4.0),
+                duration=_as_float(d.get("duration"), 4.0),
             )
-            for d in data
+            for d in _as_list(data)
+            if isinstance(d, dict)
         ]
+        return shots
 
 
-def _safe_json(raw: str, default):
+_ITEM_KEYS = ("name", "shot_description")
+
+
+def _as_list(data: Any) -> list:
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        # 物件本身就是單一項目（含 name / shot_description）
+        if any(k in data for k in _ITEM_KEYS):
+            return [data]
+        # 否則可能是包一層，如 {"characters": [...]}
+        for v in data.values():
+            if isinstance(v, list):
+                return v
+        return [data]
+    return []
+
+
+def _as_float(value: Any, default: float) -> float:
     try:
-        start = raw.find("[")
-        end = raw.rfind("]")
-        if start != -1 and end != -1:
-            return json.loads(raw[start : end + 1])
-        return json.loads(raw)
-    except (json.JSONDecodeError, ValueError):
+        return float(value)
+    except (TypeError, ValueError):
         return default

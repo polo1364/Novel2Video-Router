@@ -1,0 +1,16 @@
+{
+  "_comment": "LLM 設定。將 provider 改為 ollama 即可啟用本地 Ollama；改回 mock 可離線測試。modelName 可填實際模型名或下方 presets 的鍵。",
+  "provider": "mock",
+  "baseUrl": "http://localhost:11434",
+  "modelName": "qwen3-coder",
+  "temperature": 0.3,
+  "timeoutSeconds": 120,
+  "maxRetries": 3,
+  "options": {
+    "num_ctx": 8192
+  },
+  "presets": {
+    "qwen": "qwen3-coder",
+    "deepseek": "deepseek-r1"
+  }
+}

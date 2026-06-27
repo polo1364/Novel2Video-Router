@@ -18,7 +18,7 @@
 ## 第二階段（之後）
 
 ### 真實 adapter
-- [ ] OllamaLLMAdapter：接 Qwen / DeepSeek，做章節/場景/角色/世界觀/分鏡 prompt 工程
+- [x] OllamaLLMAdapter：接 Qwen / DeepSeek，config/models.json 設定、JSON mode、重試+修復、prompt 模板
 - [ ] ComfyUIAdapter：接本地 ComfyUI `/prompt` API + workflow JSON
 - [ ] GPTSoVITSAdapter / CosyVoiceAdapter：接本地中文 TTS
 - [ ] MoviePyVideoAdapter：轉場、Ken Burns 運鏡、字幕樣式

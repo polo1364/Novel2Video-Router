@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/novel2video.sqlite3"
     storage_dir: str = "./storage"
 
+    # LLM 模型設定檔（驅動 provider / baseUrl / modelName 等）
+    models_config: str = "./config/models.json"
+
     # Adapter 選擇
     llm_adapter: str = "mock"
     image_adapter: str = "mock"
@@ -39,6 +42,13 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def models_config_path(self) -> Path:
+        p = Path(self.models_config)
+        if not p.is_absolute():
+            p = BASE_DIR / p
+        return p
 
     @property
     def storage_path(self) -> Path:

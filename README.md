@@ -91,14 +91,59 @@ pipeline 階段：`parse_chapters` -> `parse_scenes` -> `extract_characters` -> 
 
 ## Adapter 切換
 
-所有外部能力都走抽象 adapter，透過 `apps/api/.env` 切換（預設全 mock）：
+影像 / TTS / 影片透過 `apps/api/.env` 切換（預設 mock / ffmpeg）：
 
-- `LLM_ADAPTER`：`mock`（規則啟發式）/ `ollama`（stub，第二階段）
 - `IMAGE_ADAPTER`：`mock`（Pillow 佔位圖）/ `comfyui`（stub）
 - `TTS_ADAPTER`：`mock`（FFmpeg 靜音）/ `gpt_sovits` / `cosyvoice`（stub）
 - `VIDEO_ADAPTER`：`ffmpeg`（預設，subprocess）/ `moviepy`（需 requirements-optional.txt）
 
-新增真實實作時，只要在對應 `apps/api/app/adapters/<type>/` 新增類別並在 `factory.py` 註冊即可，pipeline 與 API 不需更動。
+LLM 改由 `apps/api/config/models.json` 設定（見下節）。新增真實實作時，只要在對應 `apps/api/app/adapters/<type>/` 新增類別並在 `factory.py` 註冊即可，pipeline 與 API 不需更動。
+
+## 啟用本地 LLM（Ollama）
+
+LLM 由 [apps/api/config/models.json](apps/api/config/models.json) 驅動：
+
+```json
+{
+  "provider": "ollama",
+  "baseUrl": "http://localhost:11434",
+  "modelName": "qwen3-coder",
+  "temperature": 0.3,
+  "timeoutSeconds": 120,
+  "maxRetries": 3,
+  "options": { "num_ctx": 8192 },
+  "presets": { "qwen": "qwen3-coder", "deepseek": "deepseek-r1" }
+}
+```
+
+設定說明：
+
+- `provider`：`mock`（離線規則式，預設）或 `ollama`（本地大模型）。
+- `baseUrl`：Ollama 服務位址，預設 `http://localhost:11434`。
+- `modelName`：實際模型名（如 `qwen3-coder`、`deepseek-r1`、`qwen3:latest`），也可填 `presets` 的鍵。
+- `temperature` / `timeoutSeconds` / `options`：生成參數（`options` 直接傳給 Ollama，如 `num_ctx`）。
+- `maxRetries`：JSON 解析失敗時的重試次數。
+
+啟動 Ollama：
+
+```bash
+# 1. 安裝 Ollama：https://ollama.com/download
+# 2. 下載模型（擇一）
+ollama pull qwen3-coder
+ollama pull deepseek-r1
+# 3. 啟動服務（安裝後通常已在背景執行；手動啟動可用）
+ollama serve
+# 4. 確認可連線
+curl http://localhost:11434/api/tags
+```
+
+接著把 `config/models.json` 的 `provider` 改成 `ollama`、`modelName` 填上你下載的模型，重啟後端即可。LLM 行為：
+
+- 所有任務都用 `format=json` 強制模型輸出 JSON。
+- 解析失敗會自動重試，並送出「修復」prompt 請模型把輸出修正為合法 JSON（最多 `maxRetries` 次）。
+- 相容推理型模型：會自動移除 `<think>...</think>` 區塊與 markdown code fence。
+- prompt 模板集中在 [apps/api/app/adapters/llm/prompts.py](apps/api/app/adapters/llm/prompts.py)。
+- 將 `provider` 改回 `mock` 即可離線測試，不需 Ollama。
 
 ## 進度
 
@@ -112,4 +157,5 @@ pipeline 階段：`parse_chapters` -> `parse_scenes` -> `extract_characters` -> 
 - [x] API 路由（專案 / 上傳 / pipeline / 資產，已用 TestClient 端到端驗證）
 - [x] 前端 Web UI（專案列表 / 上傳 / 進度輪詢 / 結果預覽，build 通過）
 - [x] 端到端 mock pipeline 產出 MP4（live 伺服器實跑，ffprobe 驗證 h264+aac）
+- [x] Ollama LLM adapter（models.json 設定、JSON mode、重試+修復、prompt 模板，已對接 qwen3 實測）
 <!-- MODULE-STATUS:END -->

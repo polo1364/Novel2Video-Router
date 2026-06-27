@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from ..config import settings
+from ..llm_config import get_llm_config
 from .image.base import ImageAdapter
 from .llm.base import LLMAdapter
 from .tts.base import TTSAdapter
@@ -9,11 +10,11 @@ from .video.base import VideoAdapter
 
 
 def get_llm_adapter() -> LLMAdapter:
-    choice = settings.llm_adapter.lower()
-    if choice == "ollama":
+    cfg = get_llm_config()
+    if cfg.provider == "ollama":
         from .llm.ollama import OllamaLLMAdapter
 
-        return OllamaLLMAdapter(settings.ollama_base_url, settings.ollama_model)
+        return OllamaLLMAdapter(cfg)
     from .llm.mock import MockLLMAdapter
 
     return MockLLMAdapter()
