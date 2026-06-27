@@ -17,9 +17,12 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./data/novel2video.sqlite3"
     storage_dir: str = "./storage"
+    data_dir: str = "./data"
 
     # LLM 模型設定檔（驅動 provider / baseUrl / modelName 等）
     models_config: str = "./config/models.json"
+    # 外部工具設定檔（ComfyUI / TTS 等）
+    tools_config: str = "./config/tools.json"
 
     # Adapter 選擇
     llm_adapter: str = "mock"
@@ -45,20 +48,33 @@ class Settings(BaseSettings):
 
     @property
     def models_config_path(self) -> Path:
-        p = Path(self.models_config)
-        if not p.is_absolute():
-            p = BASE_DIR / p
-        return p
+        return self._resolve(self.models_config)
+
+    @property
+    def tools_config_path(self) -> Path:
+        return self._resolve(self.tools_config)
 
     @property
     def storage_path(self) -> Path:
-        p = Path(self.storage_dir)
-        if not p.is_absolute():
-            p = BASE_DIR / p
-        return p
+        return self._resolve(self.storage_dir)
+
+    @property
+    def data_path(self) -> Path:
+        return self._resolve(self.data_dir)
 
     def project_storage(self, project_id: int) -> Path:
         return self.storage_path / f"project_{project_id}"
+
+    def image_output(self, project_id: int, shot_id: int) -> Path:
+        """生圖輸出路徑：data/images/{projectId}/{shotId}.png"""
+        return self.data_path / "images" / str(project_id) / f"{shot_id}.png"
+
+    @staticmethod
+    def _resolve(value: str) -> Path:
+        p = Path(value)
+        if not p.is_absolute():
+            p = BASE_DIR / p
+        return p
 
 
 @lru_cache

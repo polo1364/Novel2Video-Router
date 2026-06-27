@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..config import settings
 from ..llm_config import get_llm_config
+from ..tools_config import get_image_tools_config
 from .image.base import ImageAdapter
 from .llm.base import LLMAdapter
 from .tts.base import TTSAdapter
@@ -21,11 +22,11 @@ def get_llm_adapter() -> LLMAdapter:
 
 
 def get_image_adapter() -> ImageAdapter:
-    choice = settings.image_adapter.lower()
-    if choice == "comfyui":
+    cfg = get_image_tools_config()
+    if cfg.provider == "comfyui":
         from .image.comfyui import ComfyUIAdapter
 
-        return ComfyUIAdapter(settings.comfyui_base_url)
+        return ComfyUIAdapter(cfg.comfyui)
     from .image.mock import MockImageAdapter
 
     return MockImageAdapter()

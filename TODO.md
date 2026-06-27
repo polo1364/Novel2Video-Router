@@ -19,7 +19,7 @@
 
 ### 真實 adapter
 - [x] OllamaLLMAdapter：接 Qwen / DeepSeek，config/models.json 設定、JSON mode、重試+修復、prompt 模板
-- [ ] ComfyUIAdapter：接本地 ComfyUI `/prompt` API + workflow JSON
+- [x] ComfyUIAdapter：接本地 ComfyUI `/prompt` API + workflow JSON（含狀態輪詢、圖片下載、placeholder 回退）
 - [ ] GPTSoVITSAdapter / CosyVoiceAdapter：接本地中文 TTS
 - [ ] MoviePyVideoAdapter：轉場、Ken Burns 運鏡、字幕樣式
 

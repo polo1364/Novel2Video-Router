@@ -338,14 +338,13 @@ def _stage_generate_images(db: Session, project_id: int) -> None:
     if not shots:
         raise ValueError("尚未生成分鏡。")
 
-    out_dir = settings.project_storage(project_id) / "images"
     for i, shot in enumerate(shots):
         # 清掉此 shot 既有 image asset
         for a in [a for a in shot.assets if a.type == "image"]:
             db.delete(a)
         db.commit()
 
-        path = out_dir / f"shot_{shot.id}.png"
+        path = settings.image_output(project_id, shot.id)
         result = image.generate(
             shot.image_prompt or shot.shot_description,
             path,

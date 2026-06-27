@@ -91,13 +91,13 @@ pipeline 階段：`parse_chapters` -> `parse_scenes` -> `extract_characters` -> 
 
 ## Adapter 切換
 
-影像 / TTS / 影片透過 `apps/api/.env` 切換（預設 mock / ffmpeg）：
+- LLM：由 `apps/api/config/models.json` 設定（見「啟用本地 LLM」）。
+- 生圖：由 `apps/api/config/tools.json` 設定（見「啟用本地生圖」）。
+- TTS / 影片透過 `apps/api/.env` 切換：
+  - `TTS_ADAPTER`：`mock`（FFmpeg 靜音）/ `gpt_sovits` / `cosyvoice`（stub）
+  - `VIDEO_ADAPTER`：`ffmpeg`（預設，subprocess）/ `moviepy`（需 requirements-optional.txt）
 
-- `IMAGE_ADAPTER`：`mock`（Pillow 佔位圖）/ `comfyui`（stub）
-- `TTS_ADAPTER`：`mock`（FFmpeg 靜音）/ `gpt_sovits` / `cosyvoice`（stub）
-- `VIDEO_ADAPTER`：`ffmpeg`（預設，subprocess）/ `moviepy`（需 requirements-optional.txt）
-
-LLM 改由 `apps/api/config/models.json` 設定（見下節）。新增真實實作時，只要在對應 `apps/api/app/adapters/<type>/` 新增類別並在 `factory.py` 註冊即可，pipeline 與 API 不需更動。
+新增真實實作時，只要在對應 `apps/api/app/adapters/<type>/` 新增類別並在 `factory.py` 註冊即可，pipeline 與 API 不需更動。
 
 ## 啟用本地 LLM（Ollama）
 
@@ -145,6 +145,57 @@ curl http://localhost:11434/api/tags
 - prompt 模板集中在 [apps/api/app/adapters/llm/prompts.py](apps/api/app/adapters/llm/prompts.py)。
 - 將 `provider` 改回 `mock` 即可離線測試，不需 Ollama。
 
+## 啟用本地生圖（ComfyUI）
+
+生圖由 [apps/api/config/tools.json](apps/api/config/tools.json) 驅動：
+
+```json
+{
+  "image": {
+    "provider": "comfyui",
+    "comfyui": {
+      "baseUrl": "http://localhost:8188",
+      "checkpoint": "v1-5-pruned-emaonly.safetensors",
+      "steps": 20,
+      "cfg": 7.0,
+      "samplerName": "euler",
+      "scheduler": "normal",
+      "negativePrompt": "lowres, bad anatomy, watermark, text, blurry",
+      "timeoutSeconds": 300,
+      "pollIntervalSeconds": 1.0,
+      "workflowPath": null
+    }
+  }
+}
+```
+
+設定說明：
+
+- `provider`：`comfyui`（本地 ComfyUI）或 `mock`（直接用 placeholder）。
+- `baseUrl`：ComfyUI 服務位址，預設 `http://localhost:8188`。
+- `checkpoint`：要使用的模型檔名（需存在於 ComfyUI 的 `models/checkpoints/`）。
+- `steps` / `cfg` / `samplerName` / `scheduler` / `negativePrompt`：生圖參數。
+- `workflowPath`：可選。指向自訂的 ComfyUI API 格式 workflow JSON；範本內可用佔位符
+  `%positive%`、`%negative%`、`%width%`、`%height%`、`%seed%`、`%checkpoint%`。留 `null` 則使用內建 workflow。
+
+啟動 ComfyUI：
+
+```bash
+# 1. 安裝 ComfyUI：https://github.com/comfyanonymous/ComfyUI
+# 2. 放入一個 checkpoint 到 ComfyUI/models/checkpoints/
+# 3. 啟動（預設埠 8188）
+python main.py
+# 4. 確認可連線
+curl http://localhost:8188/system_stats
+```
+
+生圖行為：
+
+- 每個 shot 生成一張 16:9 圖片（尺寸取自 `.env` 的 `VIDEO_WIDTH` x `VIDEO_HEIGHT`，預設 1280x720）。
+- 圖片存到 `apps/api/data/images/{projectId}/{shotId}.png`。
+- 流程：送出 workflow 到 `/prompt` → 輪詢 `/history/{prompt_id}` 查狀態 → 從 `/view` 下載圖片。
+- **若 ComfyUI 不可用**（連線失敗、模型缺失、逾時），自動回退到 Pillow placeholder 圖，pipeline 不中斷（asset meta 會標記 `fallback`）。
+
 ## 進度
 
 詳見 [TODO.md](TODO.md)。
@@ -158,4 +209,5 @@ curl http://localhost:11434/api/tags
 - [x] 前端 Web UI（專案列表 / 上傳 / 進度輪詢 / 結果預覽，build 通過）
 - [x] 端到端 mock pipeline 產出 MP4（live 伺服器實跑，ffprobe 驗證 h264+aac）
 - [x] Ollama LLM adapter（models.json 設定、JSON mode、重試+修復、prompt 模板，已對接 qwen3 實測）
+- [x] ComfyUI 生圖 adapter（tools.json 設定、workflow 送出 / 狀態輪詢 / 圖片下載、不可用時回退 placeholder）
 <!-- MODULE-STATUS:END -->

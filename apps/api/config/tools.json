@@ -1,0 +1,18 @@
+{
+  "_comment": "外部工具設定。image.provider=comfyui 使用本地 ComfyUI 生圖；若服務不可用會自動回退到 placeholder 圖。改成 mock 則直接用 placeholder。",
+  "image": {
+    "provider": "comfyui",
+    "comfyui": {
+      "baseUrl": "http://localhost:8188",
+      "checkpoint": "v1-5-pruned-emaonly.safetensors",
+      "steps": 20,
+      "cfg": 7.0,
+      "samplerName": "euler",
+      "scheduler": "normal",
+      "negativePrompt": "lowres, bad anatomy, bad hands, watermark, text, blurry",
+      "timeoutSeconds": 300,
+      "pollIntervalSeconds": 1.0,
+      "workflowPath": null
+    }
+  }
+}
