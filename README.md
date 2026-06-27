@@ -81,7 +81,7 @@ npm run dev
 - [x] Monorepo 結構與根目錄檔案
 - [x] 後端核心（FastAPI / config / SQLite / models / schemas）
 - [x] Adapter 抽象介面與 mock 實作（LLM / Image / TTS / Video，已實測產出 MP4）
-- [ ] 拆章/拆場景 parser 與 pipeline orchestrator
+- [x] 拆章/拆場景 parser 與 pipeline orchestrator（8 階段、jobs 進度、背景執行）
 - [ ] API 路由（專案 / 上傳 / pipeline / 資產）
 - [ ] 前端 Web UI
 - [ ] 端到端 mock pipeline 產出 MP4
