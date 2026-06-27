@@ -16,6 +16,7 @@ from ..adapters.factory import (
 )
 from ..config import settings
 from ..database import SessionLocal
+from ..tools_config import get_tts_tools_config
 from ..models import (
     Asset,
     Chapter,
@@ -374,18 +375,18 @@ def _stage_generate_images(db: Session, project_id: int) -> None:
 
 def _stage_generate_audio(db: Session, project_id: int) -> None:
     tts = get_tts_adapter()
+    voice_id = get_tts_tools_config().voice_id
     shots = _ordered_shots(db, project_id)
     if not shots:
         raise ValueError("尚未生成分鏡。")
 
-    out_dir = settings.project_storage(project_id) / "audio"
     for i, shot in enumerate(shots):
         for a in [a for a in shot.assets if a.type == "audio"]:
             db.delete(a)
         db.commit()
 
-        path = out_dir / f"shot_{shot.id}.wav"
-        result = tts.synthesize(shot.narration_text, path)
+        path = settings.voice_output(project_id, shot.id)
+        result = tts.synthesize(shot.narration_text, voice_id, path)
         db.add(
             Asset(
                 project_id=project_id,

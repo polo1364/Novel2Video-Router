@@ -92,10 +92,9 @@ pipeline 階段：`parse_chapters` -> `parse_scenes` -> `extract_characters` -> 
 ## Adapter 切換
 
 - LLM：由 `apps/api/config/models.json` 設定（見「啟用本地 LLM」）。
-- 生圖：由 `apps/api/config/tools.json` 設定（見「啟用本地生圖」）。
-- TTS / 影片透過 `apps/api/.env` 切換：
-  - `TTS_ADAPTER`：`mock`（FFmpeg 靜音）/ `gpt_sovits` / `cosyvoice`（stub）
-  - `VIDEO_ADAPTER`：`ffmpeg`（預設，subprocess）/ `moviepy`（需 requirements-optional.txt）
+- 生圖：由 `apps/api/config/tools.json` 的 `image` 設定（見「啟用本地生圖」）。
+- 配音：由 `apps/api/config/tools.json` 的 `tts` 設定（見「本地配音」）。
+- 影片透過 `apps/api/.env` 的 `VIDEO_ADAPTER` 切換：`ffmpeg`（預設）/ `moviepy`（需 requirements-optional.txt）。
 
 新增真實實作時，只要在對應 `apps/api/app/adapters/<type>/` 新增類別並在 `factory.py` 註冊即可，pipeline 與 API 不需更動。
 
@@ -196,6 +195,46 @@ curl http://localhost:8188/system_stats
 - 流程：送出 workflow 到 `/prompt` → 輪詢 `/history/{prompt_id}` 查狀態 → 從 `/view` 下載圖片。
 - **若 ComfyUI 不可用**（連線失敗、模型缺失、逾時），自動回退到 Pillow placeholder 圖，pipeline 不中斷（asset meta 會標記 `fallback`）。
 
+## 本地配音（TTS）
+
+配音由 [apps/api/config/tools.json](apps/api/config/tools.json) 的 `tts` 區塊驅動：
+
+```json
+{
+  "tts": {
+    "provider": "mock",
+    "voiceId": "default",
+    "gptSovits": {
+      "baseUrl": "http://localhost:9880",
+      "referenceAudio": "",
+      "promptText": "",
+      "language": "zh"
+    },
+    "cosyvoice": {
+      "baseUrl": "http://localhost:50000",
+      "language": "zh"
+    }
+  }
+}
+```
+
+抽象介面（[apps/api/app/adapters/tts/base.py](apps/api/app/adapters/tts/base.py)）：
+
+```python
+synthesize(text: str, voice_id: str, out_path: Path) -> AudioResult
+```
+
+三種 adapter：
+
+- `mock`（已實作）：用 FFmpeg 產生對應時長的靜音 wav 佔位，不需任何模型。
+- `gpt_sovits`（stub，第二階段）：預留 `baseUrl` / `referenceAudio` / `promptText` / `language` 設定。
+- `cosyvoice`（stub，第二階段）：預留 `baseUrl` / `language` 設定。
+
+行為：
+
+- 每個 shot 產生一段旁白，存到 `apps/api/data/voices/{projectId}/{shotId}.wav`。
+- `provider` 設為 `mock` 即可離線測試；之後接上真實引擎只要實作對應 adapter 的 `synthesize`。
+
 ## 進度
 
 詳見 [TODO.md](TODO.md)。
@@ -210,4 +249,5 @@ curl http://localhost:8188/system_stats
 - [x] 端到端 mock pipeline 產出 MP4（live 伺服器實跑，ffprobe 驗證 h264+aac）
 - [x] Ollama LLM adapter（models.json 設定、JSON mode、重試+修復、prompt 模板，已對接 qwen3 實測）
 - [x] ComfyUI 生圖 adapter（tools.json 設定、workflow 送出 / 狀態輪詢 / 圖片下載、不可用時回退 placeholder）
+- [x] TTS adapter 介面 + Mock 實作（synthesize(text, voiceId, outputPath)）；GPT-SoVITS / CosyVoice 保留 stub 與設定
 <!-- MODULE-STATUS:END -->

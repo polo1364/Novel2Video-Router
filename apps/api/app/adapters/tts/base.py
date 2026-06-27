@@ -15,6 +15,8 @@ class TTSAdapter(abc.ABC):
         return max(2.0, round(len((text or "").strip()) / 4.0, 1))
 
     @abc.abstractmethod
-    def synthesize(self, text: str, out_path: Path) -> AudioResult:
-        """將文字合成語音存到 out_path（wav）。"""
+    def synthesize(
+        self, text: str, voice_id: str, out_path: Path
+    ) -> AudioResult:
+        """將文字以指定音色合成語音，存到 out_path（wav）。"""
         raise NotImplementedError

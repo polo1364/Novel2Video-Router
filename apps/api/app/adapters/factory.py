@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ..config import settings
 from ..llm_config import get_llm_config
-from ..tools_config import get_image_tools_config
+from ..tools_config import get_image_tools_config, get_tts_tools_config
 from .image.base import ImageAdapter
 from .llm.base import LLMAdapter
 from .tts.base import TTSAdapter
@@ -33,11 +33,15 @@ def get_image_adapter() -> ImageAdapter:
 
 
 def get_tts_adapter() -> TTSAdapter:
-    choice = settings.tts_adapter.lower()
-    if choice in ("gpt_sovits", "cosyvoice"):
+    cfg = get_tts_tools_config()
+    if cfg.provider == "gpt_sovits":
         from .tts.gpt_sovits import GptSoVitsAdapter
 
-        return GptSoVitsAdapter(settings.gpt_sovits_base_url)
+        return GptSoVitsAdapter(cfg.gpt_sovits)
+    if cfg.provider == "cosyvoice":
+        from .tts.cosyvoice import CosyVoiceAdapter
+
+        return CosyVoiceAdapter(cfg.cosyvoice)
     from .tts.mock import MockTTSAdapter
 
     return MockTTSAdapter(settings.ffmpeg_bin)

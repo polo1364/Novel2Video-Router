@@ -14,5 +14,19 @@
       "pollIntervalSeconds": 1.0,
       "workflowPath": null
     }
+  },
+  "tts": {
+    "provider": "mock",
+    "voiceId": "default",
+    "gptSovits": {
+      "baseUrl": "http://localhost:9880",
+      "referenceAudio": "",
+      "promptText": "",
+      "language": "zh"
+    },
+    "cosyvoice": {
+      "baseUrl": "http://localhost:50000",
+      "language": "zh"
+    }
   }
 }

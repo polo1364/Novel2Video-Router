@@ -69,6 +69,10 @@ class Settings(BaseSettings):
         """生圖輸出路徑：data/images/{projectId}/{shotId}.png"""
         return self.data_path / "images" / str(project_id) / f"{shot_id}.png"
 
+    def voice_output(self, project_id: int, shot_id: int) -> Path:
+        """配音輸出路徑：data/voices/{projectId}/{shotId}.wav"""
+        return self.data_path / "voices" / str(project_id) / f"{shot_id}.wav"
+
     @staticmethod
     def _resolve(value: str) -> Path:
         p = Path(value)

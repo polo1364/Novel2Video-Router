@@ -14,7 +14,9 @@ class MockTTSAdapter(TTSAdapter):
     def __init__(self, ffmpeg_bin: str = "ffmpeg"):
         self.ffmpeg_bin = ffmpeg_bin
 
-    def synthesize(self, text: str, out_path: Path) -> AudioResult:
+    def synthesize(
+        self, text: str, voice_id: str, out_path: Path
+    ) -> AudioResult:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         duration = self.estimate_duration(text)
 
@@ -40,5 +42,9 @@ class MockTTSAdapter(TTSAdapter):
         return AudioResult(
             path=out_path,
             duration=duration,
-            meta={"adapter": self.name, "text_len": len(text or "")},
+            meta={
+                "adapter": self.name,
+                "voice_id": voice_id,
+                "text_len": len(text or ""),
+            },
         )

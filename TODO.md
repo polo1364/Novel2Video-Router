@@ -20,7 +20,10 @@
 ### 真實 adapter
 - [x] OllamaLLMAdapter：接 Qwen / DeepSeek，config/models.json 設定、JSON mode、重試+修復、prompt 模板
 - [x] ComfyUIAdapter：接本地 ComfyUI `/prompt` API + workflow JSON（含狀態輪詢、圖片下載、placeholder 回退）
-- [ ] GPTSoVITSAdapter / CosyVoiceAdapter：接本地中文 TTS
+- [x] TTS 抽象介面 synthesize(text, voiceId, outputPath) + MockTTSAdapter（輸出 data/voices/{projectId}/{shotId}.wav）
+- [ ] GPTSoVITSAdapter：實作 synthesize（設定格式已備：baseUrl/referenceAudio/promptText/language）
+- [ ] CosyVoiceAdapter：實作 synthesize（設定格式已備：baseUrl/language）
+- [ ] voice_id -> 音色對應表（多角色不同聲音）
 - [ ] MoviePyVideoAdapter：轉場、Ken Burns 運鏡、字幕樣式
 
 ### 強化
