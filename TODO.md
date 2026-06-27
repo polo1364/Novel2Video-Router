@@ -11,9 +11,9 @@
 - [x] Pipeline orchestrator + jobs 進度追蹤 + 背景任務
 - [x] API 路由：projects、novels（上傳）、pipeline、assets（檔案串流）
 - [x] 前端：專案列表、上傳、pipeline 進度輪詢、結果預覽
+- [x] 端到端整合：live 伺服器用範例小說跑完整 mock pipeline，產出並驗證 MP4
 
-### 進行中 / 待辦
-- [ ] 端到端整合：前後端同時啟動，用範例小說跑完整 mock pipeline 產出 MP4
+> MVP 已完成，整條 mock pipeline 可在 Windows 本地端到端跑通。
 
 ## 第二階段（之後）
 

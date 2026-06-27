@@ -62,6 +62,15 @@ npm run dev
 
 開啟 http://localhost:3000
 
+### 快速試跑
+
+1. 後端（port 8000）與前端（port 3000）都啟動後，開啟 http://localhost:3000
+2. 建立專案 → 進入專案 → 上傳 `samples/sample_novel.txt`
+3. 按「開始生成」，等待 8 階段進度跑完
+4. 在「分鏡 / 影片」分頁查看佔位圖、旁白與合成的 MP4
+
+> 範例小說：[samples/sample_novel.txt](samples/sample_novel.txt)（約 500 字、3 章）
+
 ## API 端點
 
 啟動後可於 http://localhost:8000/docs 互動測試。
@@ -102,5 +111,5 @@ pipeline 階段：`parse_chapters` -> `parse_scenes` -> `extract_characters` -> 
 - [x] 拆章/拆場景 parser 與 pipeline orchestrator（8 階段、jobs 進度、背景執行）
 - [x] API 路由（專案 / 上傳 / pipeline / 資產，已用 TestClient 端到端驗證）
 - [x] 前端 Web UI（專案列表 / 上傳 / 進度輪詢 / 結果預覽，build 通過）
-- [ ] 端到端 mock pipeline 產出 MP4（前後端整合實跑）
+- [x] 端到端 mock pipeline 產出 MP4（live 伺服器實跑，ffprobe 驗證 h264+aac）
 <!-- MODULE-STATUS:END -->
