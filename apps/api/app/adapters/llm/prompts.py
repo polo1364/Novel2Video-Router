@@ -44,15 +44,28 @@ WORLD_PROMPT = (
 STORYBOARD_SYSTEM = "你是專業的影視分鏡師。" + _JSON_RULES
 
 STORYBOARD_PROMPT = (
-    "為以下場景生成分鏡（2 到 5 個鏡頭）。輸出 JSON 陣列，每個元素為物件，欄位：\n"
-    '- "shot_description"：中文鏡頭描述（字串）\n'
-    '- "image_prompt"：英文生圖提示詞（字串，含畫面風格與內容）\n'
-    '- "narration_text"：中文旁白（字串）\n'
+    "你要把下面這個場景拆解成連續的分鏡鏡頭。\n"
+    "規則：\n"
+    '1. 輸出一個 JSON 物件，只含一個欄位 "shots"，其值為鏡頭物件的陣列。\n'
+    "2. shots 必須有「至少 2 個、最多 5 個」鏡頭；依場景的動作 / 對話 / 情緒"
+    "轉折切分，每個鏡頭聚焦一個畫面，不要把整段塞進同一個鏡頭。\n"
+    "3. 鏡頭依時間順序排列。\n\n"
+    "每個鏡頭物件欄位：\n"
+    '- "shot_description"：中文鏡頭描述（字串，描述這個畫面拍什麼）\n'
+    '- "image_prompt"：英文生圖提示詞（字串，含主體、場景、光影、運鏡與風格）\n'
+    '- "narration_text"：中文旁白（字串，對應此鏡頭的敘述）\n'
     '- "duration"：鏡頭秒數（數字，2 到 8）\n\n'
-    "輸出範例：\n"
-    '[{{"shot_description":"夜晚城牆上獨自佇立的少年",'
-    '"image_prompt":"night, castle wall, lone young man, cinematic, detailed",'
-    '"narration_text":"夜色深沉，他獨自站在城牆上。","duration":4}}]\n\n'
+    "輸出範例（務必照這個結構，shots 內要有多個鏡頭）：\n"
+    "{{\n"
+    '  "shots": [\n'
+    '    {{"shot_description":"少年獨自佇立在夜晚的城牆上",'
+    '"image_prompt":"night, castle wall, lone young man looking afar, moonlight, cinematic, detailed",'
+    '"narration_text":"夜色深沉，他獨自站在城牆上。","duration":4}},\n'
+    '    {{"shot_description":"鏡頭推近少年堅定的眼神",'
+    '"image_prompt":"close-up, determined eyes of a young man, dramatic lighting, cinematic",'
+    '"narration_text":"他的眼神，透著不容退讓的決意。","duration":3}}\n'
+    "  ]\n"
+    "}}\n\n"
     "{rules}\n\n"
     "場景內容：\n{text}"
 )
